@@ -46,6 +46,41 @@ class FormularioAluno {
         return valor;
     }
 
+    // pergunta a rotina de sono do aluno (valores típicos; a simulação varia um
+    // pouco em cima disso) e define essa rotina para o trimestre seguinte
+    private static void lerRotinaSono(Scanner leitor, DiscentesIF aluno) {
+        System.out.println("Rotina de sono do aluno (valores típicos; a simulação varia um pouco em cima disso):");
+
+        double horasSono = lerDouble(leitor, "Quantas horas dorme por noite, em média? (3 a 12) ",
+                DiscentesIF.HORAS_SONO_MIN, DiscentesIF.HORAS_SONO_MAX);
+
+        int qualidadeSono = lerInt(leitor, "Qualidade do sono percebida, de 0 (péssima) a 10 (ótima)? ", 0, 10);
+
+        int despertaresNoite = lerInt(leitor, "Quantas vezes costuma acordar durante a madrugada? ", 0, 20);
+
+        // latência do sono, separada do uso de celular
+        int minutosParaDormir = lerInt(leitor, "Quanto tempo, em minutos, você geralmente leva para adormecer? ", 0, 1440);
+
+        int usoCelularMinutos = lerInt(leitor, "Quantos minutos usa o celular antes de dormir? ", 0, 1440);
+
+        int freqCafeinaSemana = lerInt(leitor, "Em quantos dias por semana toma cafeína (café, energético, etc.)? (0 a 7) ", 0, 7);
+
+        int doseCafeinaTipica = lerInt(leitor, "Nos dias em que toma, quantas doses costuma tomar? ", 0, 20);
+
+        int freqExercicioSemana = lerInt(leitor, "Em quantos dias por semana se exercita? (0 a 7) ", 0, 7);
+
+        // 0 significa "nenhum exercício" na simulação, então a intensidade só é
+        // perguntada (de 1 a 3) quando o aluno se exercita pelo menos 1 dia
+        int intensidadeExercicioTipica = 0;
+        if (freqExercicioSemana > 0) {
+            intensidadeExercicioTipica = lerInt(leitor, "Nos dias em que se exercita, qual a intensidade? 1 (leve) a 3 (intenso) ", 1, 3);
+        }
+
+        aluno.definirRotinaManual(horasSono, qualidadeSono, despertaresNoite, minutosParaDormir, usoCelularMinutos,
+                freqCafeinaSemana, doseCafeinaTipica,
+                freqExercicioSemana, intensidadeExercicioTipica);
+    }
+
     public static void main(String[] args) {
         Scanner leitor = new Scanner(System.in);
 
@@ -66,34 +101,16 @@ class FormularioAluno {
             notas[i] = DiscentesIF.arredondar1Casa(nota);
         }
 
-        System.out.println();
-        System.out.println("Agora a rotina de sono do aluno (valores típicos; a simulação varia um pouco em cima disso):");
-
-        double horasSono = lerDouble(leitor, "Quantas horas dorme por noite, em média? ", 0.1, 24);
-
-        int qualidadeSono = lerInt(leitor, "Qualidade do sono percebida, de 0 (péssima) a 10 (ótima)? ", 0, 10);
-
-        int despertaresNoite = lerInt(leitor, "Quantas vezes costuma acordar durante a madrugada? ", 0, 20);
-
-        // latência do sono, separada do uso de celular
-        int minutosParaDormir = lerInt(leitor, "Quanto tempo, em minutos, você geralmente leva para adormecer? ", 0, 1440);
-
-        int usoCelularMinutos = lerInt(leitor, "Quantos minutos usa o celular antes de dormir? ", 0, 1440);
-
-        int freqCafeinaSemana = lerInt(leitor, "Em quantos dias por semana toma cafeína (café, energético, etc.)? (0 a 7) ", 0, 7);
-
-        int doseCafeinaTipica = lerInt(leitor, "Nos dias em que toma, quantas doses costuma tomar? ", 0, 20);
-
-        int freqExercicioSemana = lerInt(leitor, "Em quantos dias por semana se exercita? (0 a 7) ", 0, 7);
-
-        int intensidadeExercicioTipica = lerInt(leitor, "Nos dias em que se exercita, qual a intensidade? 0 (leve) a 3 (intenso) ", 0, 3);
-
         DiscentesIF aluno = new DiscentesIF(codigoEstudante, turma, notas);
-        aluno.definirRotinaManual(horasSono, qualidadeSono, despertaresNoite, minutosParaDormir, usoCelularMinutos,
-                freqCafeinaSemana, doseCafeinaTipica,
-                freqExercicioSemana, intensidadeExercicioTipica);
 
-        aluno.simularAno();
+        // a rotina de sono é perguntada de novo a cada trimestre, para que a
+        // simulação acompanhe as mudanças na rotina do aluno
+        for (int trimestre = 1; trimestre <= 3; trimestre++) {
+            System.out.println();
+            System.out.printf("=== Rotina de sono no %d° trimestre ===%n", trimestre);
+            lerRotinaSono(leitor, aluno);
+            aluno.simularTrimestre(trimestre);
+        }
         aluno.exibir();
 
         leitor.close();

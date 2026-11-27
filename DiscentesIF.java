@@ -14,6 +14,10 @@ class DiscentesIF {
             "Química", "Física", "Educação Física", "Sociologia"
     };
 
+    // limites das horas de sono simuladas (a validação do formulário usa os mesmos valores)
+    static final double HORAS_SONO_MIN = 3;
+    static final double HORAS_SONO_MAX = 12;
+
     // hábitos de sono do dia atual, atualizados em simularNoite()
     double horasSono;
     int qualidadeSono;      // 0 (péssima) a 10 (ótima)
@@ -25,16 +29,20 @@ class DiscentesIF {
     double horasNaCama;     // sono + latência + tempo acordado
     double eficienciaSono;  // horasSono / horasNaCama * 100 (%)
 
-    // pontuação de cada componente do sono, inspirada no PSQI (0 = melhor, 3 = pior)
+    // pontuação de cada componente do sono (0 = melhor, 3 = pior); os cinco
+    // primeiros são inspirados no PSQI, e cafeína e exercício são componentes
+    // de hábitos definidos pelo projeto (não existem no PSQI)
     int compQualidadeSubjetiva;
     int compLatencia;
     int compDuracao;
     int compEficiencia;
     int compDisturbios;
-    // soma dos 5 componentes acima (0 a 15); é apenas inspirada no PSQI, não
-    // a aplicação completa e validada do instrumento (faltam os componentes
-    // de uso de medicação e disfunção diurna).
-    int indiceSonoInspiradoPSQI;
+    int compCafeina;
+    int compExercicio;
+    // soma dos 7 componentes (0 a 21) reescalada para 0 a 15; é apenas inspirada
+    // no PSQI, não a aplicação completa e validada do instrumento (faltam os
+    // componentes de uso de medicação e disfunção diurna).
+    double indiceSonoInspiradoPSQI;
 
     // acumuladores usados para calcular a média de sono entre uma avaliação e outra
     double somaHorasSono;
@@ -65,7 +73,7 @@ class DiscentesIF {
     int intensidadeExercicioTipica; // intensidade nos dias em que se exercita (0 a 3)
 
     // usados para converter o dia do ano letivo em uma data aproximada
-    static int[] DIAS_POR_MES = {31, 30, 31, 31, 30, 31, 30, 31, 31, 28, 31, 30};
+    static int[] DIAS_POR_MES = {31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 28};
     static String[] NOMES_MESES = {"mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez", "jan", "fev"};
 
     // cria o aluno: valida o código e a turma, define a rotina de sono
@@ -156,6 +164,14 @@ class DiscentesIF {
         this.doseCafeinaTipica = doseCafeinaTipica;
         this.freqExercicioSemana = freqExercicioSemana;
         this.intensidadeExercicioTipica = intensidadeExercicioTipica;
+
+        // zera os acumuladores para que a média de sono da próxima avaliação
+        // use só os dias da rotina nova
+        somaHorasSono = 0;
+        somaQualidadeSono = 0;
+        somaEficienciaSono = 0;
+        somaIndiceSonoInspiradoPSQI = 0;
+        diasContadosSono = 0;
     }
 
     // simula uma noite de sono e atualiza o índice de sono do dia; chamado
@@ -167,7 +183,7 @@ class DiscentesIF {
             sortearHabitosDoDia();
         }
 
-        double latenciaHoras = usoCelularMinutos / 60.0;
+        double latenciaHoras = minutosParaDormir / 60.0;
         horasNaCama = horasSono + latenciaHoras + (despertaresNoite * (10.0 / 60.0));
         eficienciaSono = (horasSono / horasNaCama) * 100;
         if (eficienciaSono > 100) eficienciaSono = 100;
@@ -185,8 +201,8 @@ class DiscentesIF {
     // formulário, com uma pequena variação diária
     private void variarRotinaDoFormulario() {
         horasSono = horasSonoBase + (Math.random() - 0.5);
-        if (horasSono < 3) horasSono = 3;
-        if (horasSono > 9) horasSono = 9;
+        if (horasSono < HORAS_SONO_MIN) horasSono = HORAS_SONO_MIN;
+        if (horasSono > HORAS_SONO_MAX) horasSono = HORAS_SONO_MAX;
 
         int variacaoQualidade = (int) (Math.random() * 3) - 1;
         qualidadeSono = qualidadeSonoBase + variacaoQualidade;
@@ -255,14 +271,14 @@ class DiscentesIF {
             qualidadeSono += 1;
         }
 
-        if (horasSono < 3) horasSono = 3;
-        if (horasSono > 9) horasSono = 9;
+        if (horasSono < HORAS_SONO_MIN) horasSono = HORAS_SONO_MIN;
+        if (horasSono > HORAS_SONO_MAX) horasSono = HORAS_SONO_MAX;
         if (qualidadeSono < 0) qualidadeSono = 0;
         if (qualidadeSono > 10) qualidadeSono = 10;
     }
 
-    // calcula os 5 componentes do índice de sono (0 a 3 cada, inspirado no
-    // PSQI) e soma no índice geral (0 a 15)
+    // calcula os 7 componentes do índice de sono (0 a 3 cada) e os soma no
+    // índice geral, reescalado de 0-21 para 0-15
     private void calcularIndiceSonoInspiradoPSQI() {
         if (qualidadeSono >= 8) compQualidadeSubjetiva = 0;
         else if (qualidadeSono >= 6) compQualidadeSubjetiva = 1;
@@ -289,8 +305,15 @@ class DiscentesIF {
         else if (despertaresNoite <= 3) compDisturbios = 2;
         else compDisturbios = 3;
 
-        indiceSonoInspiradoPSQI = compQualidadeSubjetiva + compLatencia + compDuracao
-                + compEficiencia + compDisturbios;
+        // cafeína: 0 doses = 0 ponto; 3 ou mais doses = 3 pontos
+        compCafeina = Math.min(cafeinaDoses, 3);
+
+        // exercício: nenhum (0) = 3 pontos; intenso (3) = 0 ponto
+        compExercicio = 3 - Math.min(exercicioFisico, 3);
+
+        int soma = compQualidadeSubjetiva + compLatencia + compDuracao
+                + compEficiencia + compDisturbios + compCafeina + compExercicio;
+        indiceSonoInspiradoPSQI = soma * 15.0 / 21.0;
     }
 
     // calcula a média de sono desde a última avaliação e reseta os acumuladores
@@ -365,9 +388,16 @@ class DiscentesIF {
         return String.format("%02d/%s", diaRestante, NOMES_MESES[mesIndice]);
     }
 
-    // percorre as 12 matérias todo dia, verificando se é dia de trabalho ou prova
+    // simula o ano inteiro, um trimestre de cada vez
     public void simularAno() {
-        for (int dia = 1; dia <= 180; dia++) {
+        for (int trimestre = 1; trimestre <= 3; trimestre++) {
+            simularTrimestre(trimestre);
+        }
+    }
+
+    // percorre as 12 matérias todo dia do trimestre (1 a 3), verificando se é dia de trabalho ou prova
+    public void simularTrimestre(int trimestreSimulado) {
+        for (int dia = (trimestreSimulado - 1) * 60 + 1; dia <= trimestreSimulado * 60; dia++) {
             simularNoite();
 
             int trimestre = ((dia - 1) / 60) + 1;
@@ -419,7 +449,7 @@ class DiscentesIF {
                 cafeinaDoses, usoCelularMinutos, minutosParaDormir, despertaresNoite, exercicioFisico);
 
         // saída interpretativa: mostra o que mais pesou no índice, não só o número
-        System.out.printf("   índice de sono simulado (última noite, inspirado no PSQI): %d de 15%n ",
+        System.out.printf("   índice de sono simulado (última noite, inspirado no PSQI): %.1f de 15%n ",
                 indiceSonoInspiradoPSQI);
         System.out.println("   principais fatores:");
         System.out.print(interpretarComponentes());
@@ -443,6 +473,12 @@ class DiscentesIF {
         }
         if (compDisturbios > 0) {
             sb.append(String.format("      - Distúrbios do sono (despertares): %d ponto(s)%n", compDisturbios));
+        }
+        if (compCafeina > 0) {
+            sb.append(String.format("      - Cafeína: %d ponto(s)%n", compCafeina));
+        }
+        if (compExercicio > 0) {
+            sb.append(String.format("      - Pouco exercício físico: %d ponto(s)%n", compExercicio));
         }
         if (sb.length() == 0) {
             sb.append(String.format("      - Nenhum fator relevante (sono dentro do esperado)%n"));

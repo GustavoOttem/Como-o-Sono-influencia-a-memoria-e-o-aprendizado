@@ -27,7 +27,7 @@ class Materia {
         this.provaT1 = notaBase;
 
         this.diaTrabalho = (indice + 1) * 4;
-        this.diaProva = 30 + (indice + 1) * 2;
+        this.diaProva = 31 + indice * 2;
     }
 
     public double mediaT1() {
@@ -46,3 +46,4 @@ class Materia {
         return (mediaT1() + mediaT2() + mediaT3()) / 3;
     }
 }
+
